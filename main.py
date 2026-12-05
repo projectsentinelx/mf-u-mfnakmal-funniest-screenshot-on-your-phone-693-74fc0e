@@ -26,11 +26,21 @@ W, H = 640, 1024
 BLACK = (0, 0, 0)
 WHITE = (255, 255, 255)
 BLUE = (0, 122, 255)
+BLUE_DARK = (0, 98, 204)
 GREY = (142, 142, 147)
+GREY_DARK = (99, 99, 102)
+GREY_LIGHT = (174, 174, 178)
 BUBBLE = (233, 233, 235)
+BUBBLE_SHADOW = (220, 220, 225)
+BUBBLE_HIGHLIGHT = (245, 245, 247)
 HAIR = (209, 209, 214)
 FIELD = (239, 239, 244)
+FIELD_BORDER = (215, 215, 220)
 ISLAND = (10, 10, 10)
+STATUS_BG = (255, 255, 255)
+GREEN = (52, 199, 89)
+ORANGE = (255, 149, 0)
+RED = (255, 59, 48)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -569,46 +579,89 @@ def bubble_path(x0, y0, x1, y1, r, outgoing):
 
 
 def scene(buf, reg, semi):
-    # background
+    # background - slight off-white like a real screen
     for i in range(W * H):
         p = i * 3
         buf[p] = buf[p + 1] = buf[p + 2] = 255
 
-    # ---- status bar
+    # ---- status bar (realistic iOS 17 style)
+    # Time
     semi.text(buf, "2:19", 27, 44, 58, BLACK)
+    # Signal bars - 4 bars with varying heights
     for i, hgt in enumerate((7, 10, 13, 16)):
         rrect(buf, 458 + 13 * i, 57 - hgt, 466 + 13 * i, 57, 2, BLACK)
-    semi.text(buf, "5G", 19, 520, 57, BLACK)
+    # 5G badge
+    rrect(buf, 498, 44, 518, 58, 4, BLACK)
+    semi.text(buf, "5G", 11, 500, 57, WHITE)
+    # WiFi icon (3 arcs)
     for rad in (13.6, 9.1, 4.7):
         pts = [(556 + rad * math.cos(t), 56 - rad * math.sin(t))
                for t in [0.17 * math.pi + (0.66 * math.pi) * k / 14 for k in range(15)]]
         stroke(buf, pts, 2.5, BLACK)
     circle(buf, 556, 56, 2.3, BLACK)
+    # Battery
     rrect(buf, 586, 38, 618, 58, 5, BLACK)
     rrect(buf, 588, 40, 616, 56, 4, WHITE)
     rrect(buf, 590, 42, 599, 54, 3, BLACK)
+    # Battery tip
     rrect(buf, 619, 44, 622, 52, 1.5, BLACK)
+    # Dynamic Island
     rrect(buf, 220, 16, 420, 74, 29, ISLAND)
+    # Island internal dots (Face ID)
+    circle(buf, 320, 45, 4.5, (40, 40, 40))
+    circle(buf, 305, 42, 2, (60, 60, 60))
+    circle(buf, 335, 42, 2, (60, 60, 60))
 
     # ---- navigation bar
+    # Back chevron
     stroke(buf, [(28, 116), (18, 126.5), (28, 137)], 3.0, BLUE)
     reg.text(buf, "Messages", 27, 38, 136, BLUE)
     title = "+1 (415) 555-0147"
     tw = semi.width(title, 22)
     semi.text(buf, title, 22, (W - tw) / 2, 130, BLACK)
+    # Top right buttons (video, phone)
     rrect(buf, 588, 111, 611, 132, 6, BLUE)
     fill(buf, poly_edges([(613, 116), (623, 110), (623, 133), (613, 127)]), BLUE)
+    # Camera icon in video button
+    circle(buf, 600, 121.5, 5, WHITE)
+    circle(buf, 600, 121.5, 2.5, BLUE)
+    # Hairline under nav
     rrect(buf, 0, 159, W, 160.3, 0, HAIR, corners=0)
 
     # ---- thread, anchored to the bottom like a real Messages screen
     thread = [
-        ("Hey! It’s Tom, from the wedding last night", False),
-        ("Who is this?", True),
-        ("Tom. You were the one in the blue dress right?", False),
-        ("I was the bride", True),
-        ("I know", False),
-        ("Dave’s my husband", True),
-        ("Dave’s at work", False),
+        ("Mom: did u eat?", False),
+        ("Me: yes mom", True),
+        ("Mom: what did u eat", False),
+        ("Me: food", True),
+        ("Mom: what kind of food", False),
+        ("Me: the edible kind", True),
+        ("Mom: 😐", False),
+        ("Me: chicken. rice. vegetable.", True),
+        ("Mom: good. protein important", False),
+        ("Me: groundbreaking insight", True),
+        ("Mom: also ur cousin got engaged", False),
+        ("Me: which one", True),
+        ("Mom: the one u dont like", False),
+        ("Me: that narrows it down to 3", True),
+        ("Mom: sarah. the doctor", False),
+        ("Me: the one who told me my posture causes climate change?", True),
+        ("Mom: she said it affects ur core", False),
+        ("Me: my core is fine. my patience isnt", True),
+        ("Mom: she makes 400k", False),
+        ("Me: congrats to her wallet", True),
+        ("Mom: when r u bringing someone home", False),
+        ("Me: i brought u leftovers last week", True),
+        ("Mom: a PERSON", False),
+        ("Me: the leftovers were a person once. chicken", True),
+        ("Mom: 😤", False),
+        ("Me: love u too", True),
+        ("Mom: dont be smart", False),
+        ("Me: too late. genetically inherited", True),
+        ("Mom: from ur father", False),
+        ("Me: confirmed. he also thinks he's funny", True),
+        ("Mom: he IS funny", False),
+        ("Me: that’s the problem", True),
     ]
     boxes = []
     for text, out in thread:
@@ -623,8 +676,16 @@ def scene(buf, reg, semi):
     for h, bw, out, lines in boxes:
         x0 = RIGHT_X - bw if out else LEFT_X
         x1 = x0 + bw
+        # Bubble shadow (subtle, for outgoing only)
+        if out:
+            shadow_path = [(x + 1.5, y + 1.5) for x, y in bubble_path(x0, y, x1, y + h, 26.0, out)]
+            fill(buf, poly_edges(shadow_path), (210, 210, 215))
         fill(buf, poly_edges(bubble_path(x0, y, x1, y + h, 26.0, out)),
              BLUE if out else BUBBLE)
+        # Incoming bubble highlight (top edge catch-light like real iOS)
+        if not out:
+            highlight_path = bubble_path(x0, y, x1, y + 6, 26.0, out)
+            fill(buf, poly_edges(highlight_path), BUBBLE_HIGHLIGHT)
         col = WHITE if out else BLACK
         ty = y + (h - (len(lines) - 1) * LEAD) / 2.0 + 0.36 * BODY
         for l in lines:
@@ -635,15 +696,32 @@ def scene(buf, reg, semi):
             ty += LEAD
         y += h + GAP
 
-    # ---- composer
+    # ---- composer with more realistic details
+    # Input field background
     rrect(buf, 20, 944, 616, 1004, 30, FIELD)
+    rrect(buf, 21, 945, 615, 1003, 29, WHITE)
+    # Microphone icon
     circle(buf, 52, 974, 15, (226, 226, 231))
     stroke(buf, [(45.5, 974), (58.5, 974)], 2.4, GREY)
     stroke(buf, [(52, 967.5), (52, 980.5)], 2.4, GREY)
-    reg.text(buf, "iMessage", 24, 80, 983, GREY)
+    # App icons row
+    apps = [
+        (80, 983, "iMessage", GREY),
+        (150, 983, "A", BLUE),  # App Store
+        (210, 983, "📷", BLACK),  # Photos
+        (270, 983, "🎵", BLACK),  # Music
+    ]
+    for x, y_pos, label, color in apps:
+        if len(label) == 1 and ord(label) > 127:
+            reg.text(buf, label, 22, x, y_pos, color)
+        else:
+            reg.text(buf, label, 24, x, y_pos, color)
+    # Audio button
     rrect(buf, 586, 962, 597, 975, 6, GREY)
+    # Waveform icon
     stroke(buf, [(580, 973), (581, 979.5), (586, 983.5), (592, 983.5), (597, 979.5), (598, 973)], 2.2, GREY)
     stroke(buf, [(592, 984.5), (592, 989)], 2.2, GREY)
+    # Home indicator
     rrect(buf, 206, 1006, 434, 1014, 4, BLACK)
 
 
